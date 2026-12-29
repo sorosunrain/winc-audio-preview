@@ -1,0 +1,5 @@
+/dist/
+/build/
+.winc-bin/
+__pycache__/
+.DS_Store

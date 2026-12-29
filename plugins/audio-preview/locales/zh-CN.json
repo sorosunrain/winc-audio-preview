@@ -1,0 +1,4 @@
+{
+  "plugin.name": "音频预览",
+  "plugin.description": "用一条播放栏试听本地音频，支持暂停和拖动定位。"
+}

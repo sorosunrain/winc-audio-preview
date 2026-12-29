@@ -1,0 +1,4 @@
+{
+  "plugin.name": "Audio Preview",
+  "plugin.description": "Play, pause and seek local audio with a single playback bar."
+}

@@ -1,0 +1,53 @@
+{
+  "$schema": "https://winc.si/schema/plugin.schema.json",
+  "manifestVersion": 1,
+  "type": "code",
+  "id": "wp.plugin.winc.audio-preview",
+  "name": "%plugin.name%",
+  "description": "%plugin.description%",
+  "version": "1.0.0",
+  "winc": ">=0.4.0",
+  "license": "MIT",
+  "categories": [
+    "viewers"
+  ],
+  "platforms": [
+    "macos"
+  ],
+  "permissions": [
+    {
+      "kind": "process",
+      "command": "${plugin:dir}/.winc-bin/audio-preview",
+      "args": []
+    }
+  ],
+  "main": {
+    "command": "${plugin:dir}/.winc-bin/audio-preview"
+  },
+  "contributes": {
+    "pages": [
+      {
+        "id": "audio",
+        "title": "%plugin.name%",
+        "opens": [
+          "*.wav",
+          "*.WAV",
+          "*.mp3",
+          "*.MP3",
+          "*.m4a",
+          "*.M4A",
+          "*.aac",
+          "*.AAC",
+          "*.aiff",
+          "*.AIFF",
+          "*.aif",
+          "*.AIF",
+          "*.caf",
+          "*.CAF",
+          "*.flac",
+          "*.FLAC"
+        ]
+      }
+    ]
+  }
+}
