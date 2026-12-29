@@ -22,7 +22,19 @@
     }
   ],
   "main": {
-    "command": "${plugin:dir}/.winc-bin/audio-preview"
+    "command": "${plugin:dir}/.winc-bin/audio-preview",
+    "binaries": {
+      "macos-arm64": {
+        "url": "https://github.com/sorosunrain/winc-audio-preview/releases/download/v1.0.0/audio-preview-macos-arm64.zip",
+        "sha256": "81ed124b58311e8ee5bb6f46a735f80f604cd4bbdac69799731155e3fb7afcbe",
+        "size": 56357
+      },
+      "macos-x64": {
+        "url": "https://github.com/sorosunrain/winc-audio-preview/releases/download/v1.0.0/audio-preview-macos-x64.zip",
+        "sha256": "65f1d93cc3a4fed3e6687ff047a9caafea827f560aeb7cc4f07a4e628e2fe95b",
+        "size": 59380
+      }
+    }
   },
   "contributes": {
     "pages": [
