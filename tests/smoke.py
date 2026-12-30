@@ -1,4 +1,4 @@
-"""Exercise the actual Swift process with Winc frames. Only silent WAVs are played."""
+"""Exercise the actual Rust process with Winc frames. Only silent WAVs are played."""
 import argparse
 import base64
 import json
@@ -46,7 +46,7 @@ class Client:
             if not select.select([self.proc.stdout], [], [], delay)[0]:
                 raise TimeoutError((method, tab, item))
             chunk = os.read(self.proc.stdout.fileno(), 65536)
-            assert chunk, "unexpected EOF from Swift"
+            assert chunk, "unexpected EOF from Rust"
             self.buf += chunk
 
         while True:
@@ -278,7 +278,7 @@ def long_fixture(path, seconds):
         handle.truncate(len(header) + size)
 
 
-def check_hours(client, tmp):
+def check_hours(client, tmp, playback):
     for hours, left, right in [(1, 319, 373), (10, 303, 367)]:
         sample = tmp / f"hours-{hours}.wav"
         long_fixture(sample, 3600 * hours + 1)
@@ -299,6 +299,9 @@ def check_hours(client, tmp):
         compact_before = client.frame(key("ArrowLeft"), width=260)
         assert compact_before != compact_after and compact_after[3::4] == compact_before[3::4]
         assert client.frame() == before
+        if not playback:
+            client.send("pageClosed")
+            continue
         client.frame(key("Space"))
         deadline = time.monotonic() + 3
         while time.monotonic() < deadline:
@@ -310,7 +313,7 @@ def check_hours(client, tmp):
             raise AssertionError(f"playback did not cross {hours}h")
         assert client.frame(key("Space")) == after
         client.send("pageClosed")
-    print("1h and 10h rollover, silent playback across each boundary, seek and compact layout passed")
+    print("1h and 10h rollover, seek and compact layout passed", "(with silent playback)" if playback else "")
 
 
 def run(client, tmp, playback):
@@ -331,11 +334,11 @@ def run(client, tmp, playback):
     check_edges(client, tmp)
     check_output(client, tmp)
     check_time(client, tmp)
+    check_hours(client, tmp, playback)
     if not playback:
         client.send("exit")
         assert client.proc.wait(timeout=3) == 0
         return
-    check_hours(client, tmp)
 
     short = tmp / "short.wav"
     fixture(short, 0.25)

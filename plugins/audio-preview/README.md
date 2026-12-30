@@ -5,7 +5,7 @@ Open a local audio file in a Winc tab and listen without leaving the editor. A c
 ## Requirements
 
 - Winc on macOS 11 or newer, on Apple silicon or Intel. Community code plugins are listed in Winc versions newer than 0.4.0.
-- The release includes native programs for both architectures. Winc downloads the matching program. No Swift toolchain, FFmpeg or external player is required.
+- The release includes native programs for both architectures. Winc downloads the matching program. No Rust toolchain, FFmpeg or external player is required.
 - The viewer matches WAV, MP3, M4A, AAC, AIFF, AIF, CAF and FLAC extensions in lowercase or uppercase. Codec support depends on macOS. Remote and SSH files are unsupported.
 
 ## Controls
@@ -24,7 +24,7 @@ Opening or playing another audio preview pauses playback in the same window. Swi
 
 ## Process and data
 
-Winc starts `${plugin:dir}/.winc-bin/audio-preview` with no arguments under your account. Like other native programs it has your account’s file access. It uses macOS audio and graphics frameworks. No other programs are launched.
+Winc starts `${plugin:dir}/.winc-bin/audio-preview` with no arguments under your account. Like other native programs it has your account’s file access. The Rust executable calls AVAudioPlayer, Core Graphics and Core Text through objc2. No other programs are launched.
 
 The process receives the file path, locale and canvas input from Winc. It reads the selected local audio file without modifying it. It returns pixels through the plugin protocol or writes them to a temporary frame file supplied and cleaned up by Winc. Playback state lives in memory. The plugin keeps no playback history, makes no network requests and sends no data to external services.
 

@@ -1,38 +1,43 @@
-name: Build macOS programs
+name: Build and test Rust programs
 
 on:
   workflow_dispatch:
-    inputs:
-      runner:
-        description: macOS image for the build and native smoke test
-        type: choice
-        default: macos-15
-        options: [macos-15, macos-26, macos-26-intel]
   push:
     branches: [main]
     paths:
-      - plugins/audio-preview/main.swift
-      - scripts/build.py
-      - tests/smoke.py
       - .github/workflows/build.yml
+      - Cargo.toml
+      - Cargo.lock
+      - src/**
+      - scripts/build.py
+      - tests/**
 
 permissions:
   contents: read
 
 jobs:
-  build:
-    runs-on: ${{ inputs.runner || 'macos-15' }}
-    timeout-minutes: 15
+  macos:
+    runs-on: macos-26-intel
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Build and verify Apple Silicon and Intel programs
-        run: python3 scripts/build.py
-      - name: Test the native program without an audio device
+      - name: Install stable Rust and both macOS targets
+        run: |
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup target add --toolchain stable x86_64-apple-darwin aarch64-apple-darwin
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Test and build the locked Rust sources
+        run: |
+          rustup run stable cargo test --locked
+          python3 scripts/build.py
+      - name: Test Winc messages with the native program
         run: python3 tests/smoke.py --no-playback
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: audio-preview-macos
           path: build/audio-preview-macos-*.zip
           if-no-files-found: error
+          compression-level: 0

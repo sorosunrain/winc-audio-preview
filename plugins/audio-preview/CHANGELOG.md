@@ -1,5 +1,11 @@
 # 版本记录
 
+## 1.1.0
+
+- 用 Rust 重写播放控制、Winc 消息处理和画布绘制。音频解码和输出沿用 macOS 的 AVAudioPlayer。
+- 保留单行胶囊、等宽时间、键盘与拖动操作。增加短音效和跨小时的 Rust 单元测试。
+- 保持插件 ID 和启动权限不变，分别提供 Apple 芯片与 Intel 版本。
+
 ## 1.0.0
 
 - 首个市场版本使用插件 ID `wp.plugin.winc.audio-preview` 和 MIT 许可证。

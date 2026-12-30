@@ -5,7 +5,7 @@
 ## 支持范围
 
 - 支持 macOS 11 及以上版本，兼容 Apple 芯片和 Intel Mac。社区代码插件显示在高于 0.4.0 的 Winc 市场中。
-- Winc 自动下载适合当前架构的程序。用户无需安装 Swift 工具链、FFmpeg 或外部播放器。
+- Winc 自动下载适合当前架构的程序。用户无需安装 Rust 工具链、FFmpeg 或外部播放器。
 - 支持 WAV、MP3、M4A、AAC、AIFF、AIF、CAF 和 FLAC 文件的全小写或全大写后缀。具体编码由 macOS 解码。暂不支持 SSH 或远程文件。
 
 ## 使用方式
@@ -19,7 +19,7 @@
 
 ## 数据与权限
 
-Winc 以当前用户身份运行 `${plugin:dir}/.winc-bin/audio-preview`，不附加参数。原生程序具有该账户的文件访问能力。插件使用 macOS 音频与图形框架，不启动其他程序。
+Winc 以当前用户身份运行 `${plugin:dir}/.winc-bin/audio-preview`，不附加参数。原生程序具有该账户的文件访问能力。Rust 程序通过 objc2 调用 macOS 的 AVAudioPlayer、Core Graphics 和 Core Text，不启动其他程序。
 
 插件从 Winc 接收文件路径、界面语言和画布事件，只读选中的本地音频。画面通过插件协议返回，或写入由 Winc 创建、回收的临时画布文件。播放状态仅存在内存中。插件不修改音频文件，不保存播放记录，不联网，也不向外部服务发送数据。
 
