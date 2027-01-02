@@ -2,9 +2,9 @@
 
 本项目以 Winc 0.4.0 的插件协议为基础。开发目录是 [plugins/audio-preview](../plugins/audio-preview)，以下命令均在仓库根目录运行。
 
-<img src="audio-preview-short.png" width="500" alt="蓝色播放按钮和 1.72 秒的短音效">
+<img src="development/audio-preview-short.png" width="500" alt="蓝色播放按钮和 1.72 秒的短音效">
 
-<img src="audio-preview.png" width="500" alt="胶囊播放栏，已播放 1 分 13 秒，总长 3 分 17 秒">
+<img src="development/audio-preview.png" width="500" alt="胶囊播放栏，已播放 1 分 13 秒，总长 3 分 17 秒">
 
 ## 为什么选代码插件
 
@@ -12,7 +12,7 @@ Winc 的声明式插件可以给文件菜单加一条调用外部播放器的命
 
 关键配置在 [plugin.json](../plugins/audio-preview/plugin.json)。`contributes.pages[].opens` 决定打开哪些文件。预览音频本身时用普通标签页，省略 `where` 或填写 `"where": "tab"`。清单中的 `"where": "preview"` 用于在源文档旁边显示附加预览，和 `opens` 互斥。Winc 在 macOS 上区分文件名大小写，因此清单列出大写和小写两组模式。[官方清单和协议说明](https://winc.si/schema/plugin.schema.json) 可搜索 `opens`、`canvas` 和 `winc/pageOpened`。
 
-Winc 的 `play` 控件按时间增加一个数值。要听到声音，需要插件自己解码并驱动音频设备。本例的 [playback.rs](../src/playback.rs) 用 Rust 的 `objc2` 绑定调用 [AVAudioPlayer](https://developer.apple.com/documentation/avfaudio/avaudioplayer) 播放。一个 `canvas` 在透明背景上绘制胶囊、播放键、进度条和时间。拖动时根据指针在轨道上的位置设置 `currentTime`，无需扫描音频采样。
+Winc 的 `play` 控件按时间增加一个数值。要听到声音，需要插件自己解码并驱动音频设备。macOS 上的 [playback.rs](../src/playback.rs) 用 Rust 的 `objc2` 绑定调用 [AVAudioPlayer](https://developer.apple.com/documentation/avfaudio/avaudioplayer) 播放。[Windows 播放器](../src/windows_playback.rs) 把 Symphonia 解码的音频按原采样率交给 Rodio 混音器，仅在播放时占用默认输出设备。两个平台都用一个 `canvas` 在透明背景上绘制胶囊、播放键、进度条和时间。拖动时根据指针在轨道上的位置计算目标时间，再交给对应平台的播放器定位。
 
 ## 怎么调试
 
@@ -57,5 +57,7 @@ python3 tests/smoke.py
 ```
 
 [测试脚本](../tests/smoke.py) 以模拟宿主发送消息，生成临时 WAV 和损坏样本。若有 FFmpeg，会再验证 MP3、M4A、AAC、FLAC、CAF、AIF、AIFF 的文件打开和控件结构。只播放静音 WAV。测试对比跨秒和跨分钟的实际输出像素，检查胶囊轮廓、按钮、分隔符和总时长是否稳定。另测 1.72 秒短音效的轨道长度和首尾定位、宽至 2560 点的 Retina 画布、两种传输方式、蓝色与边缘像素、输出文件保护、窄分栏、键盘、拖动、暂停、播放结束归零、标签隔离和退出。
+
+Windows 原生测试额外使用内存混音器验证暂停位置、播放中跳转、播完和关闭标签后的停止行为，这项测试无需声卡。
 
 正式发布使用 [GitHub Actions 构建记录](../.github/workflows/build.yml) 中的两个系统各自的双架构 ZIP。在同一仓库发布 GitHub Release，将各自的下载地址、文件大小和 SHA-256 填入 `main.binaries`。按 [Winc 注册指南](https://github.com/DEEIX-AI/winc-registry/blob/main/.github/CONTRIBUTING.zh-CN.md) 提交固定版本和完整提交 SHA，并附上工作流运行链接。

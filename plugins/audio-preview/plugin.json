@@ -12,27 +12,46 @@
     "viewers"
   ],
   "platforms": [
-    "macos"
+    "macos",
+    "windows"
   ],
   "permissions": [
     {
       "kind": "process",
       "command": "${plugin:dir}/.winc-bin/audio-preview",
       "args": []
+    },
+    {
+      "kind": "process",
+      "command": "${plugin:dir}/.winc-bin/audio-preview.exe",
+      "args": []
     }
   ],
   "main": {
-    "command": "${plugin:dir}/.winc-bin/audio-preview",
+    "command": {
+      "macos": "${plugin:dir}/.winc-bin/audio-preview",
+      "windows": "${plugin:dir}/.winc-bin/audio-preview.exe"
+    },
     "binaries": {
       "macos-arm64": {
-        "url": "https://github.com/sorosunrain/winc-audio-preview/releases/download/v1.1.0/audio-preview-macos-arm64.zip",
-        "sha256": "8fd69d4bf0a9fe61a652a497f61f9318b790cbc4e5663dbc71f2085fcefd0af4",
-        "size": 275360
+        "url": "https://github.com/sorosunrain/winc-audio-preview/releases/download/v1.1.1/audio-preview-macos-arm64.zip",
+        "sha256": "e4869bf974d7c0ebfb7d6070f57e6e4456f621a6ef3add0db52a2ec2948308e1",
+        "size": 275903
       },
       "macos-x64": {
-        "url": "https://github.com/sorosunrain/winc-audio-preview/releases/download/v1.1.0/audio-preview-macos-x64.zip",
-        "sha256": "2b61f2a81bc204a36e9d2bb7a6757e655a7d8f135f70182be02c9e3ffcc73060",
-        "size": 294785
+        "url": "https://github.com/sorosunrain/winc-audio-preview/releases/download/v1.1.1/audio-preview-macos-x64.zip",
+        "sha256": "086514085dac54c1fec5a29e7bd01dff0b6351942cfe36fe481f9e1f0fafdf90",
+        "size": 294728
+      },
+      "windows-arm64": {
+        "url": "https://github.com/sorosunrain/winc-audio-preview/releases/download/v1.1.1/audio-preview-windows-arm64.zip",
+        "sha256": "28e1358d619b0dffe9800bda5a96f4fc72792308f7832b56368cfbb5c784b723",
+        "size": 1046865
+      },
+      "windows-x64": {
+        "url": "https://github.com/sorosunrain/winc-audio-preview/releases/download/v1.1.1/audio-preview-windows-x64.zip",
+        "sha256": "a211b2204be398b3d8997b293e6aa18f842a3bdf5d6af4a41ea3de549fa29a6f",
+        "size": 1111527
       }
     }
   },

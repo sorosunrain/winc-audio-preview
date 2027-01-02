@@ -2,7 +2,7 @@
 
 This Rust plugin plays local audio in a Winc tab on macOS and Windows. Click to start, drag to seek, or use the keyboard. The time display stays in place as the recording plays.
 
-<img src="docs/audio-preview.png" width="500" alt="Playback bar at 1 minute 13 seconds of a 3 minute 17 second recording">
+<img src="docs/development/audio-preview.png" width="500" alt="Playback bar at 1 minute 13 seconds of a 3 minute 17 second recording">
 
 [Usage and privacy](plugins/audio-preview/README.md) · [中文说明](plugins/audio-preview/README.zh-CN.md) · [开发指南](docs/development.md) · [MIT](LICENSE)
 
@@ -12,8 +12,8 @@ Search for **Audio Preview** (`sorosunrain.audio-preview`) in a Winc version new
 
 The player handles WAV, MP3, M4A, AAC, AIFF, AIF, CAF and FLAC files. Codec support and duration metadata depend on the platform and encoding. It works offline and leaves the source audio untouched.
 
-<img src="docs/audio-preview-short.png" width="500" alt="Subsecond precision for a 1.72 second sound">
-<img src="docs/audio-preview-hours.png" width="500" alt="Hours, minutes and seconds on a ten-hour recording">
+<img src="docs/development/audio-preview-short.png" width="500" alt="Subsecond precision for a 1.72 second sound">
+<img src="docs/development/audio-preview-hours.png" width="500" alt="Hours, minutes and seconds on a ten-hour recording">
 
 ## Build and test
 
