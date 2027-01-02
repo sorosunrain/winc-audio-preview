@@ -14,7 +14,8 @@ def main():
     manifest = json.loads((PLUGIN / "plugin.json").read_bytes())
     command = "${plugin:dir}/bin/" + PROGRAM
     manifest["main"] = {"command": command}
-    manifest["permissions"][0]["command"] = command
+    manifest["platforms"] = ["macos"]
+    manifest["permissions"] = [{"kind": "process", "command": command, "args": []}]
     output = ROOT / "dist" / f"{manifest['id']}-{manifest['version']}-macos-universal.zip"
     output.parent.mkdir(exist_ok=True)
     with TemporaryDirectory(dir=BUILD) as tmp:

@@ -1,5 +1,9 @@
 # 版本记录
 
+## 1.1.1
+
+- 插件 ID 改为 `sorosunrain.audio-preview`。新增 Windows x64 和 ARM64 支持，沿用 macOS 播放器的布局、定位和键盘操作。
+
 ## 1.1.0
 
 - 用 Rust 重写播放控制、Winc 消息处理和画布绘制。音频解码和输出沿用 macOS 的 AVAudioPlayer。
@@ -8,7 +12,7 @@
 
 ## 1.0.0
 
-- 首个市场版本使用插件 ID `wp.plugin.winc.audio-preview` 和 MIT 许可证。
+- 首个发布版本采用 MIT 许可证。
 - 为 Apple 芯片及 Intel Mac 分别构建原生可执行程序。用户无需安装 Swift 工具链。
 - 提供中英文说明，保留短音效、长音频、键盘操作及 Retina 显示支持。
 

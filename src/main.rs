@@ -1,12 +1,22 @@
 mod bar;
 mod clock;
+#[cfg(target_os = "macos")]
+mod playback;
+#[cfg(windows)]
+#[path = "windows_playback.rs"]
 mod playback;
 mod protocol;
 
 use anyhow::{bail, ensure, Context, Result};
 use bar::Bar;
 use base64::{engine::general_purpose::STANDARD, Engine};
+#[cfg(target_os = "macos")]
 use objc2::rc::autoreleasepool;
+
+#[cfg(windows)]
+fn autoreleasepool<T>(f: impl FnOnce(()) -> T) -> T {
+    f(())
+}
 use playback::Player;
 use protocol::{notify, receive, send, tr, write_frame, CHINESE};
 use serde_json::{json, Value};

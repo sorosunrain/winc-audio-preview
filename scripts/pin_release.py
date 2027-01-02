@@ -12,18 +12,27 @@ from build import ARCHS, PLUGIN, PROGRAM
 
 
 def inspect(path, arch):
+    windows = "-windows-" in path.name
+    executable = PROGRAM + (".exe" if windows else "")
     with ZipFile(path) as archive:
-        if archive.namelist() != [PROGRAM]:
-            raise ValueError(f"{path} must contain only {PROGRAM} at the archive root")
-        info = archive.getinfo(PROGRAM)
+        if archive.namelist() != [executable]:
+            raise ValueError(f"{path} must contain only {executable} at the archive root")
+        info = archive.getinfo(executable)
         if info.external_attr >> 16 != 0o100755 or not 0 < info.file_size <= 64 << 20:
             raise ValueError(f"Incorrect executable permissions or size in {path}")
-        with tempfile.TemporaryDirectory() as tmp:
-            binary = Path(tmp) / PROGRAM
-            binary.write_bytes(archive.read(PROGRAM))
-            if subprocess.check_output(["lipo", "-archs", binary], text=True).strip() != arch:
-                raise ValueError(f"Unexpected architecture in {path}")
-            subprocess.run(["codesign", "--verify", "--strict", binary], check=True)
+        if windows:
+            image = archive.read(executable)
+            offset = int.from_bytes(image[60:64], "little")
+            machine = {"arm64": b"\x64\xaa", "x86_64": b"\x64\x86"}[arch]
+            if image[:2] != b"MZ" or image[offset:offset+6] != b"PE\0\0" + machine:
+                raise ValueError(f"Unexpected PE architecture in {path}")
+        else:
+            with tempfile.TemporaryDirectory() as tmp:
+                binary = Path(tmp) / PROGRAM
+                binary.write_bytes(archive.read(PROGRAM))
+                if subprocess.check_output(["lipo", "-archs", binary], text=True).strip() != arch:
+                    raise ValueError(f"Unexpected architecture in {path}")
+                subprocess.run(["codesign", "--verify", "--strict", binary], check=True)
     data = path.read_bytes()
     return {"sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
 
@@ -42,6 +51,11 @@ def main():
     for target, arch in ARCHS.items():
         name = f"{PROGRAM}-{target}.zip"
         entries[target] = {"url": f"{release}/{name}", **inspect(args.artifacts / name, arch)}
+    manifest["platforms"] = ["macos", "windows"]
+    command = "${plugin:dir}/.winc-bin/" + PROGRAM
+    manifest["main"]["command"] = {"macos": command, "windows": command + ".exe"}
+    manifest["permissions"] = [{"kind": "process", "command": cmd, "args": []}
+                               for cmd in manifest["main"]["command"].values()]
     manifest["main"]["binaries"] = entries
     path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(json.dumps(entries, indent=2))

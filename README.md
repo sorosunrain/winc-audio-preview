@@ -1,6 +1,6 @@
 # Audio Preview for Winc
 
-This Rust plugin plays local audio in a Winc tab on macOS. Click to start, drag to seek, or use the keyboard. The time display stays in place as the recording plays.
+This Rust plugin plays local audio in a Winc tab on macOS and Windows. Click to start, drag to seek, or use the keyboard. The time display stays in place as the recording plays.
 
 <img src="docs/audio-preview.png" width="500" alt="Playback bar at 1 minute 13 seconds of a 3 minute 17 second recording">
 
@@ -8,9 +8,9 @@ This Rust plugin plays local audio in a Winc tab on macOS. Click to start, drag 
 
 ## Install
 
-Search for **Audio Preview** (`wp.plugin.winc.audio-preview`) in a Winc version newer than 0.4.0 once the registry entry is available. Winc installs the native executable for your Mac. Enable the plugin after reviewing its process permission.
+Search for **Audio Preview** (`sorosunrain.audio-preview`) in a Winc version newer than 0.4.0 once the registry entry is available. Winc installs the native executable for your system and CPU. Enable the plugin after reviewing its process permission.
 
-The player handles WAV, MP3, M4A, AAC, AIFF, AIF, CAF and FLAC files supported by macOS. It works offline and leaves the source audio untouched.
+The player handles WAV, MP3, M4A, AAC, AIFF, AIF, CAF and FLAC files. Codec support and duration metadata depend on the platform and encoding. It works offline and leaves the source audio untouched.
 
 <img src="docs/audio-preview-short.png" width="500" alt="Subsecond precision for a 1.72 second sound">
 <img src="docs/audio-preview-hours.png" width="500" alt="Hours, minutes and seconds on a ten-hour recording">
@@ -27,16 +27,18 @@ winc plugin check plugins/audio-preview
 python3 tests/smoke.py
 ```
 
-The build writes both architecture ZIPs under `build/` and stages the host architecture in `plugins/audio-preview/.winc-bin/` for development. Load `plugins/audio-preview` as a development plugin in Winc. Rebuild and restart the plugin process after Rust changes.
+On Windows, install the x64 and ARM64 MSVC build tools, stable Rust and Python 3. Use `rustup target add --toolchain stable x86_64-pc-windows-msvc aarch64-pc-windows-msvc`, then run `cargo test --locked`, `python scripts/build.py` and `python tests/smoke.py`.
 
-The Rust [player](src/playback.rs) uses AVAudioPlayer through objc2. [Core Graphics and Core Text](src/bar.rs) draw a single transparent canvas. For an offline universal installer, run `python3 scripts/package.py` and select the resulting ZIP in `dist/`.
+The build writes both architecture ZIPs under `build/<version>/` and stages the host architecture in `plugins/audio-preview/.winc-bin/` for development. Load `plugins/audio-preview` as a development plugin in Winc. Rebuild and restart the plugin process after Rust changes.
+
+The [macOS player](src/playback.rs) uses AVAudioPlayer and [Core Graphics](src/bar/macos.rs). The [Windows player](src/windows_playback.rs) uses Rodio, Symphonia and [tiny-skia](src/bar/windows.rs). Both share the same [layout and hit testing](src/bar.rs). For an offline universal macOS installer, run `python3 scripts/package.py` and select the resulting ZIP in `dist/`.
 
 Tests use silent fixtures. FFmpeg is optional for additional codec checks. On hosts without an audio device, use `python3 tests/smoke.py --no-playback`.
 
 ## Release
 
-The [build workflow](.github/workflows/build.yml) compiles both programs from the same Rust source, verifies their architectures and signatures, runs smoke tests and uploads the two ZIPs. The two platform archives each contain a single executable named `audio-preview` at the archive root. Winc verifies their SHA-256 and exact byte count against `main.binaries`.
+The [build workflow](.github/workflows/build.yml) compiles the four programs from the same Rust source, verifies the macOS signatures, runs smoke tests and uploads the four ZIPs. Each platform archive contains a single executable named `audio-preview` or `audio-preview.exe` at the archive root. Winc verifies their SHA-256 and exact byte count against `main.binaries`.
 
-Download the two ZIPs from a successful Actions run into a clean directory. Run `python3 scripts/pin_release.py OWNER/REPO DIRECTORY` to verify the executables and set the URLs, hashes and byte counts. Check the manifest, commit it on the default branch and publish the **same** ZIPs in a GitHub release tagged `v<version>` at that commit.
+Download the four ZIPs from a successful Actions run into a clean directory. On macOS, run `python3 scripts/pin_release.py OWNER/REPO DIRECTORY` to verify the executables and set the URLs, hashes and byte counts. Check the manifest, commit it on the default branch and publish the **same** ZIPs in a GitHub release tagged `v<version>` at that commit.
 
 The [registration guide](https://github.com/DEEIX-AI/winc-registry/blob/main/.github/CONTRIBUTING.md) explains how to pin a release commit and link its build run.

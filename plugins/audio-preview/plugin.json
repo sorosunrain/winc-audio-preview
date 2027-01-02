@@ -2,10 +2,10 @@
   "$schema": "https://winc.si/schema/plugin.schema.json",
   "manifestVersion": 1,
   "type": "code",
-  "id": "wp.plugin.winc.audio-preview",
+  "id": "sorosunrain.audio-preview",
   "name": "%plugin.name%",
   "description": "%plugin.description%",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "winc": ">=0.4.0",
   "license": "MIT",
   "categories": [

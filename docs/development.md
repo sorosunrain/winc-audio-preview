@@ -16,7 +16,9 @@ Winc 的 `play` 控件按时间增加一个数值。要听到声音，需要插�
 
 ## 怎么调试
 
-1. 确认命令行可以运行 `winc`、`rustup`、`cargo` 和 `python3`，并安装 Xcode 命令行工具。用 `rustup target add --toolchain stable aarch64-apple-darwin x86_64-apple-darwin` 安装两个目标。执行 `python3 scripts/build.py` 构建两个架构并将当前架构的程序放入插件目录下的 `.winc-bin/`。
+Windows 上需要 MSVC 的 x64 和 ARM64 生成工具。运行 `rustup target add --toolchain stable x86_64-pc-windows-msvc aarch64-pc-windows-msvc`，再运行 `python scripts/build.py`，从第 2 步加载插件。
+
+1. macOS 上确认命令行可以运行 `winc`、`rustup`、`cargo` 和 `python3`，并安装 Xcode 命令行工具。用 `rustup target add --toolchain stable aarch64-apple-darwin x86_64-apple-darwin` 安装两个目标。执行 `python3 scripts/build.py` 构建两个架构并将当前架构的程序放入插件目录下的 `.winc-bin/`。
 2. 在「设置 → 模块」检查插件模块。进入「设置 → 插件 → 添加插件 → 加载开发插件」，选择包含 `plugin.json` 的 `plugins/audio-preview`。`build/` 里的两个 ZIP 只包含运行程序，不能当作完整插件导入。
 3. 启用前审阅入口代码和程序权限。清单限定了启动命令和脚本参数，但进程按当前用户身份运行，Winc 的权限列表不会把它限制在项目目录。若允许启动，打开匹配的文件，或右键文件选择「打开方式 → 音频预览」。
 4. 改 Rust 代码并重新构建后在命令面板搜索插件名，使用「重新启动进程」和「查看输出」。改了清单后重新校验，必要时重新加载开发目录并复核权限。开发目录优先于同 ID 的已安装版本。
@@ -27,13 +29,13 @@ Winc 的 `play` 控件按时间增加一个数值。要听到声音，需要插�
 
 Winc 启动独立进程，通过标准输入输出交换 JSON-RPC 2.0。消息头是 `Content-Length: <UTF-8 字节数>\r\n\r\n`。调试日志应写到标准错误。每个音频标签都有自己的 `tab`，更新消息带上它可以避免多页互相覆盖。
 
-[主循环](../src/main.rs) 用有界通道接收输入。播放器和绘制都留在主线程，播放期间按下次刷新的时间等待消息，暂停时只等待输入。[画布](../src/bar.rs) 用 Core Text 排版等宽数字，[时间格式](../src/clock.rs) 由曲目总时长决定。
+[主循环](../src/main.rs) 用有界通道接收输入。主线程处理播放控制和绘制，播放期间按下次刷新的时间等待消息，暂停时只等待输入。[画布](../src/bar.rs) 在 macOS 上用 Core Text、在 Windows 上用 ab_glyph 绘制固定宽度的时间标签，[时间格式](../src/clock.rs) 由曲目总时长决定。
 
 | 消息 | 本例处理 |
 | --- | --- |
 | `winc/initialize` | 从 `locale` 选择中文或英文文案。 |
 | `winc/pageOpened` | 读取 `tab`、`path` 和 `remote`。只接受本地普通文件，用 `winc/render` 返回居中的单行播放栏。 |
-| `winc/canvasFrame` | 按画布尺寸和缩放比例布局。处理点击、拖动和键盘事件后，用 Core Graphics 画出播放栏，返回透明的 RGBA 帧。 |
+| `winc/canvasFrame` | 按画布尺寸和缩放比例布局。处理点击、拖动和键盘事件后，用 Core Graphics 或 tiny-skia 画出播放栏，返回透明的 RGBA 帧。 |
 | `winc/redrawCanvas` | 播放时请求局部刷新。当前时间、播放状态和进度像素均未变化时，下一帧直接返回 `unchanged`。 |
 | `winc/pageClosed` | 停止播放，取消刷新并释放该页的播放器。 |
 
@@ -56,4 +58,4 @@ python3 tests/smoke.py
 
 [测试脚本](../tests/smoke.py) 以模拟宿主发送消息，生成临时 WAV 和损坏样本。若有 FFmpeg，会再验证 MP3、M4A、AAC、FLAC、CAF、AIF、AIFF 的文件打开和控件结构。只播放静音 WAV。测试对比跨秒和跨分钟的实际输出像素，检查胶囊轮廓、按钮、分隔符和总时长是否稳定。另测 1.72 秒短音效的轨道长度和首尾定位、宽至 2560 点的 Retina 画布、两种传输方式、蓝色与边缘像素、输出文件保护、窄分栏、键盘、拖动、暂停、播放结束归零、标签隔离和退出。
 
-正式发布使用 [GitHub Actions 构建记录](../.github/workflows/build.yml) 中的双架构 ZIP。在同一仓库发布 GitHub Release，将各自的下载地址、文件大小和 SHA-256 填入 `main.binaries`。按 [Winc 注册指南](https://github.com/DEEIX-AI/winc-registry/blob/main/.github/CONTRIBUTING.zh-CN.md) 提交固定版本和完整提交 SHA，并附上工作流运行链接。
+正式发布使用 [GitHub Actions 构建记录](../.github/workflows/build.yml) 中的两个系统各自的双架构 ZIP。在同一仓库发布 GitHub Release，将各自的下载地址、文件大小和 SHA-256 填入 `main.binaries`。按 [Winc 注册指南](https://github.com/DEEIX-AI/winc-registry/blob/main/.github/CONTRIBUTING.zh-CN.md) 提交固定版本和完整提交 SHA，并附上工作流运行链接。

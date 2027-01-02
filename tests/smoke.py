@@ -4,7 +4,8 @@ import base64
 import json
 import os
 from pathlib import Path
-import select
+import queue
+import threading
 import shutil
 import struct
 import subprocess
@@ -28,6 +29,16 @@ class Client:
         self.proc = proc
         self.buf = b""
         self.request = 0
+        self.chunks = queue.Queue()
+        threading.Thread(target=self.read_pipe, daemon=True).start()
+
+    def read_pipe(self):
+        # Windows select() cannot poll the plugin's stdout pipe.
+        while True:
+            chunk = os.read(self.proc.stdout.fileno(), 65536)
+            self.chunks.put(chunk)
+            if not chunk:
+                return
 
     def send(self, method, tab=1, request=None, **params):
         message = dict(jsonrpc="2.0", method="winc/" + method,
@@ -43,9 +54,10 @@ class Client:
 
         def read():
             delay = max(0, deadline - time.monotonic())
-            if not select.select([self.proc.stdout], [], [], delay)[0]:
+            try:
+                chunk = self.chunks.get(timeout=delay)
+            except queue.Empty:
                 raise TimeoutError((method, tab, item))
-            chunk = os.read(self.proc.stdout.fileno(), 65536)
             assert chunk, "unexpected EOF from Rust"
             self.buf += chunk
 
@@ -82,7 +94,7 @@ class Client:
         self.request += 1
         w, h = int(width * scale), int(96 * scale)
         with tempfile.TemporaryDirectory(prefix="winc-view-") as folder:
-            with tempfile.NamedTemporaryFile(dir=folder) as output:
+            with (Path(folder) / "frame").open("w+b") as output:
                 token = 1000 + self.request
                 params = ({"format": "rgbaBase64"} if inline else
                           {"format": "rgbaFile", "target": {"token": token, "path": output.name, "remote": None}})
@@ -221,14 +233,17 @@ def check_output(client, tmp):
         empty = directory / "target"
         empty.touch()
         link = directory / "link"
-        link.symlink_to(empty)
+        if os.name == "nt":
+            os.link(empty, link)
+        else:
+            link.symlink_to(empty)
         for path, remote in [(sample, None), (used, None), (missing, None), (link, None), (empty, {"host": "test"})]:
             client.request += 1
             client.send("canvasFrame", 1, client.request, id="bar", width=1000, height=192, scale=2,
                         initial=True, format="rgbaFile", target={"path": str(path), "token": 73, "remote": remote})
             assert client.expect(client.request, error=True)["code"] == -32800
         assert used.read_bytes() == b"do not overwrite"
-        assert not missing.exists() and link.is_symlink() and empty.stat().st_size == 0
+        assert not missing.exists() and link.exists() and empty.stat().st_size == 0
         assert sample.read_bytes() == original
     client.send("pageClosed")
     print("File output safety passed")
@@ -336,6 +351,18 @@ def run(client, tmp, playback):
     check_time(client, tmp)
     check_hours(client, tmp, playback)
     if not playback:
+        check_bar(client.open(silent))
+        check_bar(client.open(silent, tab=2))
+        start = client.frame()
+        assert client.frame(*click(250), tab=2) != start
+        assert client.frame() == start
+        client.send("pageClosed", 2)
+        broken = tmp / "broken.mp3"
+        broken.write_bytes(b"invalid")
+        assert client.open(broken, 3)[0]["tone"] == "warning"
+        assert client.open(silent, 4, {"host": "test"})[0]["tone"] == "warning"
+        client.send("pageClosed")
+        print("Tab isolation, corrupt and remote file rejection passed")
         client.send("exit")
         assert client.proc.wait(timeout=3) == 0
         return
@@ -393,11 +420,16 @@ def run(client, tmp, playback):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("plugin", nargs="?", type=Path, default=DEFAULT_PLUGIN)
+    parser.add_argument("--program", type=Path, help="Override the staged executable")
     parser.add_argument("--no-playback", action="store_true", help="For CI hosts without an audio output")
     args = parser.parse_args()
     PLUGIN = args.plugin.resolve()
     manifest = json.loads((PLUGIN / "plugin.json").read_text())
-    command = [s.replace("${plugin:dir}", str(PLUGIN)) for s in manifest["main"]["command"].split()]
+    assert manifest["id"] == "sorosunrain.audio-preview"
+    program = manifest["main"]["command"]
+    if isinstance(program, dict):
+        program = program["windows" if os.name == "nt" else "macos"]
+    command = [str(args.program.resolve()) if args.program else program.replace("${plugin:dir}", str(PLUGIN))]
     with tempfile.TemporaryDirectory() as folder:
         with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as process:
             try:
