@@ -1,17 +1,27 @@
 //! Keep the decoder and the Windows audio stream alive only during playback.
 use crate::clock::Clock;
 use anyhow::{ensure, Context, Result};
-use rodio::{mixer::Mixer, Decoder, OutputStream, OutputStreamBuilder, Sink, Source};
+use rodio::{mixer::Mixer, source::Done, Decoder, OutputStream, OutputStreamBuilder, Source};
 use std::{
     cell::{Cell, RefCell},
     fs::File,
     path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc, Mutex,
+    },
     time::Duration,
 };
 
+struct Cursor {
+    seconds: f64,
+    seek: Option<f64>,
+}
+
 struct Playing {
-    sink: Sink,
-    // Drop the sink first. Pausing or closing a tab releases the output device.
+    cursor: Arc<Mutex<Cursor>>,
+    remaining: Arc<AtomicUsize>,
+    // Pausing or closing a tab drops the stream and releases the device.
     _stream: Option<OutputStream>,
 }
 
@@ -40,12 +50,11 @@ impl Player {
     }
 
     pub fn time(&self) -> f64 {
-        let elapsed = self
-            .active
+        self.active
             .borrow()
             .as_ref()
-            .map_or(0., |p| p.sink.get_pos().as_secs_f64());
-        (self.offset.get() + elapsed).min(self.clock.0)
+            .map_or_else(|| self.offset.get(), |p| p.cursor.lock().unwrap().seconds)
+            .min(self.clock.0)
     }
 
     pub fn seek(&self, seconds: f64) {
@@ -57,26 +66,54 @@ impl Player {
             self.active.take();
             self.offset.set(target);
         } else if let Some(p) = self.active.borrow().as_ref() {
-            // A live sink reports absolute position after a seek.
-            if p.sink.try_seek(Duration::from_secs_f64(target)).is_ok() {
-                self.offset.set(0.);
-            }
+            let mut cursor = p.cursor.lock().unwrap();
+            cursor.seconds = target;
+            cursor.seek = Some(target);
         }
     }
 
-    fn start(&self, mixer: &Mixer) -> Result<Sink> {
+    fn start(&self, mixer: &Mixer) -> Result<Playing> {
         if self.offset.get() >= self.clock.0 {
             self.offset.set(0.);
         }
-        let mut source = Decoder::try_from(File::open(&self.path)?)?;
-        if self.offset.get() > 0. {
+        let mut source = Decoder::try_from(File::open(&self.path)?)?.track_position();
+        let seconds = self.offset.get();
+        if seconds > 0. {
             source
-                .try_seek(Duration::from_secs_f64(self.offset.get()))
+                .try_seek(Duration::from_secs_f64(seconds))
                 .map_err(|e| anyhow::anyhow!("Cannot seek: {e}"))?;
         }
-        let sink = Sink::connect_new(mixer);
-        sink.append(source);
-        Ok(sink)
+        let cursor = Arc::new(Mutex::new(Cursor {
+            seconds,
+            seek: None,
+        }));
+        let state = Arc::downgrade(&cursor);
+        let remaining = Arc::new(AtomicUsize::new(1));
+        // Give the mixer the actual source format from the first sample. An
+        // empty queue reports 48 kHz mono until it consumes its first buffer.
+        let source = source
+            .stoppable()
+            .periodic_access(Duration::from_millis(5), move |audio| {
+                let Some(cursor) = state.upgrade() else {
+                    audio.stop();
+                    return;
+                };
+                let Ok(mut pos) = cursor.try_lock() else {
+                    return;
+                };
+                if let Some(target) = pos.seek.take() {
+                    drop(pos);
+                    let _ = audio.try_seek(Duration::from_secs_f64(target));
+                } else {
+                    pos.seconds = audio.inner().get_pos().as_secs_f64();
+                }
+            });
+        mixer.add(Done::new(source, remaining.clone()));
+        Ok(Playing {
+            cursor,
+            remaining,
+            _stream: None,
+        })
     }
 
     pub fn play(&self) -> bool {
@@ -84,13 +121,11 @@ impl Player {
             return false;
         };
         stream.log_on_drop(false);
-        let Ok(sink) = self.start(stream.mixer()) else {
+        let Ok(mut playing) = self.start(stream.mixer()) else {
             return false;
         };
-        self.active.replace(Some(Playing {
-            sink,
-            _stream: Some(stream),
-        }));
+        playing._stream = Some(stream);
+        self.active.replace(Some(playing));
         true
     }
     pub fn pause(&self) {
@@ -101,7 +136,7 @@ impl Player {
         self.active
             .borrow()
             .as_ref()
-            .is_some_and(|p| !p.sink.empty())
+            .is_some_and(|p| p.remaining.load(Ordering::Relaxed) != 0)
     }
 }
 
@@ -112,7 +147,7 @@ mod tests {
 
     #[test]
     fn playback_drains_through_the_mixer_and_releases_the_source() -> Result<()> {
-        // Drive the real decoder, sink and mixer directly on headless Windows CI.
+        // Drive the real decoder and mixer directly on headless Windows CI.
         let path = std::env::temp_dir().join(format!("winc-audio-{}.wav", std::process::id()));
         let mut file = File::create_new(&path)?;
         let mut pcm = Vec::new();
@@ -129,10 +164,7 @@ mod tests {
         assert_eq!(player.clock.0, 1.);
         let (mixer, mut output) = rodio::mixer::mixer(1, 8000);
         let start = || -> Result<()> {
-            player.active.replace(Some(Playing {
-                sink: player.start(&mixer)?,
-                _stream: None,
-            }));
+            player.active.replace(Some(player.start(&mixer)?));
             Ok(())
         };
         start()?;
@@ -140,7 +172,14 @@ mod tests {
         assert!(output.by_ref().take(1600).all(|v| v == 0.));
         player.pause();
         let paused = player.time();
-        assert!(!player.playing() && (0.15..=0.21).contains(&paused));
+        assert!(
+            !player.playing() && (0.19..=0.21).contains(&paused),
+            "{paused}"
+        );
+        start()?;
+        player.seek(0.55);
+        assert!(output.by_ref().take(300).any(|v| v > 0.1));
+        player.pause();
         player.seek(0.75);
         start()?;
         assert!(output.by_ref().take(1000).any(|v| v > 0.1));
@@ -148,7 +187,13 @@ mod tests {
         assert!(!player.playing());
         player.seek(0.);
         assert_eq!(player.time(), 0.);
+        start()?;
+        assert!(output.next().is_some());
         drop(player);
+        assert!(
+            output.by_ref().take(256).count() < 256,
+            "audio continued after closing the tab"
+        );
         std::fs::remove_file(path)?;
         Ok(())
     }
